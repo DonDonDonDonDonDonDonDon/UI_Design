@@ -39,10 +39,14 @@
         const csrfToken = document.querySelector("#foreground-csrf-form [name=csrfmiddlewaretoken]")?.value;
         if (!operation || !csrfToken) return;
         let visibleSince = document.visibilityState === "visible" ? performance.now() : null;
-        const flushForegroundTime = () => {
+        const elapsedForegroundSeconds = () => {
           if (visibleSince === null) return;
-          const seconds = Math.floor((performance.now() - visibleSince) / 1000);
-          visibleSince = null;
+          const now = performance.now();
+          const seconds = Math.floor((now - visibleSince) / 1000);
+          if (seconds > 0) visibleSince += seconds * 1000;
+          return seconds;
+        };
+        const saveForegroundSeconds = (seconds, preferBeacon = false) => {
           if (seconds < 1) return;
           const body = new URLSearchParams({
             csrfmiddlewaretoken: csrfToken,
@@ -50,25 +54,43 @@
             seconds: String(seconds),
           });
           const url = "{% url 'core:operation_duration' %}";
-          const sent = navigator.sendBeacon(
+          if (preferBeacon && navigator.sendBeacon(
             url,
             new Blob([body.toString()], { type: "application/x-www-form-urlencoded" })
-          );
-          if (!sent) {
-            fetch(url, {
-              method: "POST",
-              credentials: "same-origin",
-              keepalive: true,
-              headers: { "Content-Type": "application/x-www-form-urlencoded" },
-              body,
-            });
-          }
+          )) return;
+          fetch(url, {
+            method: "POST",
+            credentials: "same-origin",
+            keepalive: true,
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+              "X-CSRFToken": csrfToken,
+            },
+            body,
+          }).then((response) => {
+            if (!response.ok) console.warn("Could not save foreground time.", response.status);
+          }).catch((error) => {
+            console.warn("Could not save foreground time.", error);
+          });
         };
+        const flushForegroundTime = (preferBeacon = false) => {
+          saveForegroundSeconds(elapsedForegroundSeconds() || 0, preferBeacon);
+        };
+        window.setInterval(() => {
+          if (document.visibilityState === "visible") flushForegroundTime();
+        }, 10000);
         document.addEventListener("visibilitychange", () => {
-          if (document.visibilityState === "hidden") flushForegroundTime();
-          else if (visibleSince === null) visibleSince = performance.now();
+          if (document.visibilityState === "hidden") {
+            flushForegroundTime(true);
+            visibleSince = null;
+          } else if (visibleSince === null) {
+            visibleSince = performance.now();
+          }
         });
-        window.addEventListener("pagehide", flushForegroundTime);
+        window.addEventListener("pagehide", () => {
+          flushForegroundTime(true);
+          visibleSince = null;
+        });
       })();
     </script>
   {% endif %}

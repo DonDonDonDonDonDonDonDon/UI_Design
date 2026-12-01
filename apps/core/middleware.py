@@ -1,5 +1,7 @@
 import logging
 
+from django.urls import Resolver404, resolve
+
 from .models import UserOperationLog
 
 
@@ -28,6 +30,12 @@ class UserOperationLogMiddleware:
 
     def __call__(self, request):
         match = getattr(request, "resolver_match", None)
+        if match is None:
+            try:
+                match = resolve(request.path_info)
+                request.resolver_match = match
+            except Resolver404:
+                match = None
         operation = (
             OPERATION_LABELS.get(match.url_name)
             if match is not None and match.namespace == "core"

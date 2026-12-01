@@ -25,21 +25,91 @@ class ManagerRequiredMixin:
 class ManagerDashboardView(LoginRequiredMixin, ManagerRequiredMixin, TemplateView):
     template_name = "management/dashboard.html"
 
+    PAGE_OPERATION_DEFINITIONS = (
+        ("首頁", "查看首頁"),
+        ("包裹查詢", "查詢包裹"),
+        ("郵資試算", "使用郵資試算"),
+        ("寄件方案比較", "比較寄件方案"),
+        ("郵局據點", "查詢郵局據點"),
+        ("據點地圖", "查看據點地圖"),
+        ("據點詳情", "查看據點詳情"),
+        ("取號服務", "查看取號服務"),
+        ("取號業務表單", "選擇取號業務"),
+        ("號碼牌", "查看號碼牌"),
+    )
+    FEATURE_OPERATION_DEFINITIONS = (
+        ("包裹追蹤", ("查詢包裹",)),
+        ("郵資試算", ("使用郵資試算",)),
+        ("寄件方案比較", ("比較寄件方案",)),
+        ("據點查詢與地圖", ("查詢郵局據點", "查看據點地圖", "查看據點詳情")),
+        (
+            "一般與郵務取號",
+            ("查看取號服務", "選擇取號業務", "申請取號", "申請數位號碼牌", "查看號碼牌"),
+        ),
+        ("提交意見回饋", ("提交意見回饋",)),
+    )
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["members"] = User.objects.exclude(account="Manager").order_by("account")
         context["feedback_entries"] = Feedback.objects.select_related("user").all()
         context["operation_logs"] = UserOperationLog.objects.select_related("user").all()[:200]
         context["operation_log_count"] = UserOperationLog.objects.count()
-        context["operation_counts"] = (
-            UserOperationLog.objects.values("operation")
-            .annotate(
-                use_count=Count("id", filter=Q(foreground_seconds=0)),
-                foreground_seconds=Sum("foreground_seconds"),
+        operation_totals = {
+            row["operation"]: row
+            for row in UserOperationLog.objects.values("operation").annotate(
+                operation_count=Count("id", filter=Q(foreground_seconds=0)),
+                duration_count=Count("id", filter=Q(foreground_seconds__gt=0)),
+                total_foreground_seconds=Sum("foreground_seconds"),
             )
-            .order_by("-use_count", "operation")
-        )
+        }
+        context["behavior_chart_data"] = {
+            "page_operations": [
+                {
+                    "label": label,
+                    "value": operation_totals.get(operation, {}).get("operation_count") or 0,
+                }
+                for label, operation in self.PAGE_OPERATION_DEFINITIONS
+            ],
+            "feature_usage": [
+                {
+                    "label": label,
+                    "value": sum(
+                        operation_totals.get(operation, {}).get("operation_count") or 0
+                        for operation in operations
+                    ),
+                }
+                for label, operations in self.FEATURE_OPERATION_DEFINITIONS
+            ],
+            "page_average_seconds": [
+                {
+                    "label": label,
+                    "value": round(
+                        (
+                            operation_totals.get(operation, {}).get("total_foreground_seconds")
+                            or 0
+                        )
+                        / (operation_totals.get(operation, {}).get("duration_count") or 1),
+                        1,
+                    ),
+                }
+                for label, operation in self.PAGE_OPERATION_DEFINITIONS
+            ],
+            "feedback": self.get_feedback_chart_data(),
+        }
         return context
+
+    @staticmethod
+    def get_feedback_chart_data():
+        counts = {
+            row["feedback_type"]: row["count"]
+            for row in Feedback.objects.values("feedback_type").annotate(count=Count("id"))
+        }
+        return [
+            {"label": "按讚", "value": counts.get(Feedback.FeedbackType.LIKE, 0)},
+            {"label": "倒讚", "value": counts.get(Feedback.FeedbackType.DISLIKE, 0)},
+            {"label": "意見表單", "value": counts.get(Feedback.FeedbackType.FORM, 0)},
+        ]
 
 
 class ManagedUserForm(forms.ModelForm):

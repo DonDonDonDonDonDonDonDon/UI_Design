@@ -14,6 +14,7 @@
     <button type="button" id="users-tab" role="tab" aria-controls="users-panel" aria-selected="true" class="button button-green">使用者資料</button>
     <button type="button" id="feedback-tab" role="tab" aria-controls="feedback-panel" aria-selected="false" class="button button-light">使用者回饋</button>
     <button type="button" id="operations-tab" role="tab" aria-controls="operations-panel" aria-selected="false" class="button button-light">使用者行為</button>
+    <button type="button" id="statistics-tab" role="tab" aria-controls="statistics-panel" aria-selected="false" class="button button-light">行為統計</button>
   </nav>
 
   <div id="users-panel" role="tabpanel" aria-labelledby="users-tab" class="panel overflow-x-auto">
@@ -103,29 +104,6 @@
         <h2 class="text-lg font-bold">主要操作點擊與頁面前景停留紀錄</h2>
         <span class="text-sm text-slate-500">共 {{ operation_log_count }} 筆紀錄，顯示最新 {{ operation_logs|length }} 筆</span>
       </div>
-      <div class="mb-8 rounded-xl border border-slate-100 bg-slate-50 p-4">
-        <h3 class="mb-3 font-semibold text-slate-800">各項操作統計</h3>
-        <table class="w-full max-w-2xl border-collapse text-left text-sm">
-          <thead>
-            <tr class="border-b border-slate-200 text-slate-500">
-              <th class="px-3 py-2 font-semibold">操作</th>
-              <th class="px-3 py-2 text-right font-semibold">使用次數</th>
-              <th class="px-3 py-2 text-right font-semibold">前景停留總時間</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for item in operation_counts %}
-              <tr class="border-b border-slate-100 last:border-0">
-                <td class="px-3 py-3 text-slate-700">{{ item.operation }}</td>
-                <td class="px-3 py-3 text-right font-semibold text-slate-800">{{ item.use_count }}</td>
-                <td class="px-3 py-3 text-right text-slate-700">{{ item.foreground_seconds|default:0 }} 秒</td>
-              </tr>
-            {% empty %}
-              <tr><td class="px-3 py-4 text-center text-slate-500" colspan="3">目前沒有操作統計資料。</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
       <table class="w-full min-w-[760px] border-collapse text-left text-sm">
         <thead>
           <tr class="border-b border-slate-200 text-slate-500">
@@ -155,12 +133,51 @@
     </div>
   </div>
 </section>
+{{ behavior_chart_data|json_script:"behavior-chart-data" }}
+<section id="statistics-panel" role="tabpanel" aria-labelledby="statistics-tab" class="page-wrap mt-6" hidden>
+  <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h2 class="text-xl font-bold text-slate-900">行為統計</h2>
+      <p class="mt-1 text-sm text-slate-600">查看頁面操作、功能使用、前景停留時間與使用者回饋。</p>
+    </div>
+    <div class="flex items-center gap-2" role="group" aria-label="圖表類型">
+      <span class="mr-1 text-sm text-slate-600">圖表</span>
+      <button type="button" class="button button-green" data-chart-mode="bar" aria-pressed="true">長條圖</button>
+      <button type="button" class="button button-light" data-chart-mode="line" aria-pressed="false">折線圖</button>
+    </div>
+  </div>
+  <div class="mb-5 flex flex-wrap gap-2" role="group" aria-label="選擇統計圖表">
+    <button type="button" class="button button-green" data-stat-select="page_operations" aria-pressed="true">各頁面操作次數</button>
+    <button type="button" class="button button-light" data-stat-select="feature_usage" aria-pressed="false">各功能使用次數</button>
+    <button type="button" class="button button-light" data-stat-select="page_average_seconds" aria-pressed="false">頁面平均停留時間</button>
+    <button type="button" class="button button-light" data-stat-select="feedback" aria-pressed="false">使用者回饋統計</button>
+  </div>
+  <div class="max-w-5xl">
+    <article class="panel min-w-0" data-stat-card="page_operations">
+      <h3 class="mb-3 font-semibold text-slate-800">各頁面操作次數</h3>
+      <div id="chart-page-operations" data-chart-key="page_operations" data-unit="次" class="min-h-[280px]"></div>
+    </article>
+    <article class="panel min-w-0" data-stat-card="feature_usage" hidden>
+      <h3 class="mb-3 font-semibold text-slate-800">各功能使用次數</h3>
+      <div id="chart-feature-usage" data-chart-key="feature_usage" data-unit="次" class="min-h-[280px]"></div>
+    </article>
+    <article class="panel min-w-0" data-stat-card="page_average_seconds" hidden>
+      <h3 class="mb-3 font-semibold text-slate-800">各頁面平均前景停留時間</h3>
+      <div id="chart-page-average" data-chart-key="page_average_seconds" data-unit="秒" class="min-h-[280px]"></div>
+    </article>
+    <article class="panel min-w-0" data-stat-card="feedback" hidden>
+      <h3 class="mb-3 font-semibold text-slate-800">使用者回饋統計</h3>
+      <div id="chart-feedback" data-chart-key="feedback" data-unit="則" class="min-h-[280px]"></div>
+    </article>
+  </div>
+</section>
 <script>
   (() => {
     const tabs = [
       { button: document.getElementById("users-tab"), panel: document.getElementById("users-panel") },
       { button: document.getElementById("feedback-tab"), panel: document.getElementById("feedback-panel") },
       { button: document.getElementById("operations-tab"), panel: document.getElementById("operations-panel") },
+      { button: document.getElementById("statistics-tab"), panel: document.getElementById("statistics-panel") },
     ];
     tabs.forEach(({ button }, selectedIndex) => {
       button.addEventListener("click", () => {
@@ -173,6 +190,70 @@
         });
       });
     });
+
+    const chartData = JSON.parse(document.getElementById("behavior-chart-data").textContent);
+    const charts = Array.from(document.querySelectorAll("[data-chart-key]"));
+    const modeButtons = Array.from(document.querySelectorAll("[data-chart-mode]"));
+    const statButtons = Array.from(document.querySelectorAll("[data-stat-select]"));
+    const statCards = Array.from(document.querySelectorAll("[data-stat-card]"));
+    const svgNS = "http://www.w3.org/2000/svg";
+    const makeSvg = (tag, attrs = {}) => {
+      const element = document.createElementNS(svgNS, tag);
+      Object.entries(attrs).forEach(([name, value]) => element.setAttribute(name, value));
+      return element;
+    };
+    function drawChart(container, mode) {
+      const items = chartData[container.dataset.chartKey] || [];
+      const width = 760, height = 320, left = 46, right = 18, top = 18, bottom = 90;
+      const plotWidth = width - left - right, plotHeight = height - top - bottom;
+      const max = Math.max(1, ...items.map(item => Number(item.value) || 0));
+      const svg = makeSvg("svg", { viewBox: `0 0 ${width} ${height}`, class: "h-auto w-full", role: "img", "aria-label": container.previousElementSibling.textContent });
+      for (let tick = 0; tick <= 4; tick++) {
+        const value = max * tick / 4, y = top + plotHeight * (1 - tick / 4);
+        svg.append(makeSvg("line", { x1: left, y1: y, x2: width - right, y2: y, stroke: "#e2e8f0", "stroke-width": 1 }));
+        const label = makeSvg("text", { x: left - 8, y: y + 4, "text-anchor": "end", fill: "#64748b", "font-size": 11 });
+        label.textContent = Number(value.toFixed(1)); svg.append(label);
+      }
+      const step = plotWidth / Math.max(items.length, 1);
+      const points = items.map((item, index) => ({ x: left + step * (index + .5), y: top + plotHeight * (1 - (Number(item.value) || 0) / max), item }));
+      if (mode === "line" && points.length) {
+        svg.append(makeSvg("polyline", { points: points.map(point => `${point.x},${point.y}`).join(" "), fill: "none", stroke: "#16845b", "stroke-width": 3, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+      }
+      points.forEach(({ x, y, item }) => {
+        const value = Number(item.value) || 0;
+        if (mode === "bar") {
+          const barWidth = Math.min(42, step * .58);
+          svg.append(makeSvg("rect", { x: x - barWidth / 2, y, width: barWidth, height: Math.max(0, top + plotHeight - y), rx: 4, fill: "#16845b" }));
+        }
+        svg.append(makeSvg("circle", { cx: x, cy: y, r: mode === "line" ? 5 : 3, fill: "#16845b" }));
+        const val = makeSvg("text", { x, y: Math.max(top + 11, y - 8), "text-anchor": "middle", fill: "#334155", "font-size": 11, "font-weight": 600 });
+        val.textContent = `${value} ${container.dataset.unit}`; svg.append(val);
+        const label = makeSvg("text", { x, y: top + plotHeight + 18, "text-anchor": "end", fill: "#475569", "font-size": 11, transform: `rotate(-35 ${x} ${top + plotHeight + 18})` });
+        label.textContent = item.label; svg.append(label);
+      });
+      container.replaceChildren(svg);
+    }
+    function setChartMode(mode) {
+      charts.forEach(chart => drawChart(chart, mode));
+      modeButtons.forEach(button => {
+        const selected = button.dataset.chartMode === mode;
+        button.setAttribute("aria-pressed", String(selected));
+        button.classList.toggle("button-green", selected);
+        button.classList.toggle("button-light", !selected);
+      });
+    }
+    modeButtons.forEach(button => button.addEventListener("click", () => setChartMode(button.dataset.chartMode)));
+    statButtons.forEach(button => button.addEventListener("click", () => {
+      const selectedKey = button.dataset.statSelect;
+      statCards.forEach(card => { card.hidden = card.dataset.statCard !== selectedKey; });
+      statButtons.forEach(statButton => {
+        const selected = statButton.dataset.statSelect === selectedKey;
+        statButton.setAttribute("aria-pressed", String(selected));
+        statButton.classList.toggle("button-green", selected);
+        statButton.classList.toggle("button-light", !selected);
+      });
+    }));
+    setChartMode("bar");
   })();
 </script>
 {% endblock %}
