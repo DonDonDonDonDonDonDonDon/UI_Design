@@ -5,7 +5,13 @@ from django.urls import reverse
 class ManagerAreaMiddleware:
     """Keep the Manager account inside its management-only area."""
 
-    allowed_prefixes = ("/management/", "/accounts/logout/", "/static/", "/media/")
+    allowed_prefixes = (
+        "/management/",
+        "/accounts/logout/",
+        "/csrf-token/",
+        "/static/",
+        "/media/",
+    )
 
     def __init__(self, get_response):
         self.get_response = get_response
