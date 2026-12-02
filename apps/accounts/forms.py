@@ -24,6 +24,27 @@ def validate_phone_number(value):
 
 
 class RegisterForm(forms.ModelForm):
+    group_name = forms.IntegerField(
+        label="組別",
+        required=False,
+        min_value=1,
+        max_value=99,
+        help_text="請輸入 1 到 99 的數字，例如輸入 3 會顯示為「第三組」。",
+        widget=forms.NumberInput(attrs={"min": "1", "max": "99", "step": "1", "placeholder": "例如：3"}),
+    )
+    phone = forms.CharField(
+        label="電話",
+        required=False,
+        help_text="選填；若要填寫，請輸入有效電話號碼（例如：0912345678 或 02-12345678）。",
+        widget=forms.TelInput(
+            attrs={
+                "autocomplete": "tel",
+                "placeholder": "選填，例如：0912345678",
+                "pattern": r"(\+?886-?|0)(9[0-9]{2}-?[0-9]{3}-?[0-9]{3}|9[0-9]{8}|[2-8][0-9]{0,2}-?[0-9]{6,8})",
+                "title": "請輸入有效的電話號碼（例如：0912345678 或 02-12345678），不可包含英文字母",
+            }
+        ),
+    )
     password1 = forms.CharField(
         label="密碼",
         strip=False,
@@ -61,7 +82,12 @@ class RegisterForm(forms.ModelForm):
         return account
 
     def clean_phone(self):
-        return validate_phone_number(self.cleaned_data.get("phone", ""))
+        phone = (self.cleaned_data.get("phone") or "").strip()
+        return validate_phone_number(phone) if phone else ""
+
+    def clean_group_name(self):
+        group_number = self.cleaned_data.get("group_name")
+        return str(group_number) if group_number is not None else ""
 
     def clean(self):
         cleaned_data = super().clean()

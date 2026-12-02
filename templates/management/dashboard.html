@@ -37,7 +37,7 @@
           <tr class="border-b border-slate-100 last:border-0">
             <td class="px-3 py-4 font-medium text-slate-800">{{ member.account }}</td>
             <td class="px-3 py-4 text-slate-600">{{ member.name|default:"—" }}</td>
-            <td class="px-3 py-4 text-slate-600">{{ member.group_name|default:"—" }}</td>
+            <td class="px-3 py-4 text-slate-600">{{ member.group_display|default:"—" }}</td>
             <td class="px-3 py-4 text-slate-600">{{ member.phone|default:"—" }}</td>
             <td class="px-3 py-4">
               <div class="flex justify-end gap-2">
@@ -116,7 +116,7 @@
           {% for log in operation_logs %}
             <tr class="border-b border-slate-100 last:border-0">
               <td class="px-3 py-4 font-medium text-slate-800">{{ log.user.name|default:log.account_name }}</td>
-              <td class="px-3 py-4 text-slate-700">{{ log.user.group_name|default:"—" }}</td>
+              <td class="px-3 py-4 text-slate-700">{{ log.user.group_display|default:"—" }}</td>
               <td class="px-3 py-4 text-slate-700">
                 <span class="font-semibold">{{ log.operation }}</span>
                 <span class="ml-2 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold {% if log.foreground_seconds %}bg-blue-50 text-blue-700{% else %}bg-emerald-50 text-emerald-700{% endif %}">

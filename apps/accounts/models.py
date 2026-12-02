@@ -36,6 +36,27 @@ class User(AbstractBaseUser):
     REQUIRED_FIELDS = []
 
     @property
+    def group_display(self):
+        value = (self.group_name or "").strip()
+        if not value.isdigit():
+            return value
+
+        number = int(value)
+        if not 1 <= number <= 99:
+            return value
+        digits = "零一二三四五六七八九"
+        if number < 10:
+            chinese_number = digits[number]
+        elif number == 10:
+            chinese_number = "十"
+        elif number < 20:
+            chinese_number = f"十{digits[number % 10]}"
+        else:
+            tens, ones = divmod(number, 10)
+            chinese_number = f"{digits[tens]}十{digits[ones] if ones else ''}"
+        return f"第{chinese_number}組"
+
+    @property
     def is_active(self):
         return True
 
