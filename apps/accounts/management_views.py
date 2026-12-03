@@ -53,11 +53,12 @@ class ManagerDashboardView(LoginRequiredMixin, ManagerRequiredMixin, TemplateVie
         context = super().get_context_data(**kwargs)
         context["members"] = User.objects.exclude(account="Manager").order_by("account")
         context["feedback_entries"] = Feedback.objects.select_related("user").all()
-        context["operation_logs"] = UserOperationLog.objects.select_related("user").all()[:200]
-        context["operation_log_count"] = UserOperationLog.objects.count()
+        active_user_logs = UserOperationLog.objects.filter(user__isnull=False)
+        context["operation_logs"] = active_user_logs.select_related("user")[:200]
+        context["operation_log_count"] = active_user_logs.count()
         operation_totals = {
             row["operation"]: row
-            for row in UserOperationLog.objects.values("operation").annotate(
+            for row in active_user_logs.values("operation").annotate(
                 operation_count=Count("id", filter=Q(foreground_seconds=0)),
                 duration_count=Count("id", filter=Q(foreground_seconds__gt=0)),
                 total_foreground_seconds=Sum("foreground_seconds"),
