@@ -61,10 +61,12 @@
       <h2 class="text-lg font-bold">使用者回饋</h2>
       <span class="text-sm text-slate-500">共 {{ feedback_entries|length }} 則</span>
     </div>
-    <table class="w-full min-w-[820px] border-collapse text-left text-sm">
+    <table class="w-full min-w-[980px] border-collapse text-left text-sm">
       <thead>
         <tr class="border-b border-slate-200 text-slate-500">
           <th class="px-3 py-3 font-semibold">帳號</th>
+          <th class="px-3 py-3 font-semibold">名字</th>
+          <th class="px-3 py-3 font-semibold">組別</th>
           <th class="px-3 py-3 font-semibold">回饋方式</th>
           <th class="px-3 py-3 font-semibold">表單類型</th>
           <th class="px-3 py-3 font-semibold">內容</th>
@@ -76,6 +78,8 @@
         {% for entry in feedback_entries %}
           <tr class="border-b border-slate-100 last:border-0 align-top">
             <td class="px-3 py-4 font-medium text-slate-800">{{ entry.user.account|default:entry.account_name }}</td>
+            <td class="px-3 py-4 text-slate-700">{{ entry.user.name|default:"—" }}</td>
+            <td class="px-3 py-4 text-slate-700">{{ entry.user.group_display|default:"—" }}</td>
             <td class="whitespace-nowrap px-3 py-4">
               {% if entry.feedback_type == "like" %}
                 <span class="inline-flex rounded-full bg-emerald-50 px-3 py-1 font-semibold text-emerald-700">👍 按讚</span>
@@ -91,7 +95,7 @@
             <td class="whitespace-nowrap px-3 py-4 text-slate-500">{{ entry.created_at|date:"Y-m-d H:i" }}</td>
           </tr>
         {% empty %}
-          <tr><td class="px-3 py-10 text-center text-slate-500" colspan="6">目前沒有使用者回饋。</td></tr>
+          <tr><td class="px-3 py-10 text-center text-slate-500" colspan="8">目前沒有使用者回饋。</td></tr>
         {% endfor %}
       </tbody>
     </table>
