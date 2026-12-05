@@ -152,7 +152,7 @@ class Feedback(models.Model):
     class FeedbackType(models.TextChoices):
         LIKE = "like", "按讚"
         DISLIKE = "dislike", "倒讚"
-        FORM = "form", "意見表單"
+        FORM = "form", "無評價"
 
     class Category(models.TextChoices):
         SUGGESTION = "suggestion", "功能建議"

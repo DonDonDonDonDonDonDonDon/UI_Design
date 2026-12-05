@@ -60,7 +60,6 @@ class ManagerDashboardView(LoginRequiredMixin, ManagerRequiredMixin, TemplateVie
             row["operation"]: row
             for row in active_user_logs.values("operation").annotate(
                 operation_count=Count("id", filter=Q(foreground_seconds=0)),
-                duration_count=Count("id", filter=Q(foreground_seconds__gt=0)),
                 total_foreground_seconds=Sum("foreground_seconds"),
             )
         }
@@ -82,6 +81,8 @@ class ManagerDashboardView(LoginRequiredMixin, ManagerRequiredMixin, TemplateVie
                 }
                 for label, operations in self.FEATURE_OPERATION_DEFINITIONS
             ],
+            # 前端每 10 秒就回傳一筆停留紀錄，所以改以「瀏覽次數」為分母，
+            # 才是每次瀏覽的平均停留秒數
             "page_average_seconds": [
                 {
                     "label": label,
@@ -90,7 +91,7 @@ class ManagerDashboardView(LoginRequiredMixin, ManagerRequiredMixin, TemplateVie
                             operation_totals.get(operation, {}).get("total_foreground_seconds")
                             or 0
                         )
-                        / (operation_totals.get(operation, {}).get("duration_count") or 1),
+                        / (operation_totals.get(operation, {}).get("operation_count") or 1),
                         1,
                     ),
                 }
@@ -109,7 +110,7 @@ class ManagerDashboardView(LoginRequiredMixin, ManagerRequiredMixin, TemplateVie
         return [
             {"label": "按讚", "value": counts.get(Feedback.FeedbackType.LIKE, 0)},
             {"label": "倒讚", "value": counts.get(Feedback.FeedbackType.DISLIKE, 0)},
-            {"label": "意見表單", "value": counts.get(Feedback.FeedbackType.FORM, 0)},
+            {"label": "無評價", "value": counts.get(Feedback.FeedbackType.FORM, 0)},
         ]
 
 
