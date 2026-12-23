@@ -20,7 +20,7 @@
       {% endfor %}
     </div>
     <div class="flex min-h-[320px] min-w-0 flex-col bg-emerald-50">
-      <div class="p-4"><h2 class="font-bold">{{ selected_place.name }}</h2><p class="mt-1 text-sm text-slate-600">{{ selected_place.address }}</p><a class="detail-link mt-3 bg-white" href="https://www.google.com/maps/search/?api=1&amp;query={{ selected_place.address|urlencode }}" target="_blank" rel="noopener noreferrer">在 Google 地圖開啟 ↗</a></div>
+      <div class="p-4"><h2 class="font-bold">{{ selected_place.name }}</h2><p class="mt-1 text-sm text-slate-600">{{ selected_place.address }}</p><a class="detail-link mt-3 bg-white" href="{{ selected_place.map_url }}" target="_blank" rel="noopener noreferrer">在 Google 地圖開啟 ↗</a></div>
       <iframe class="min-h-[320px] w-full flex-1 border-0" title="{{ selected_place.name }} 地圖" loading="lazy" src="https://maps.google.com/maps?q={{ selected_place.address|urlencode }}&amp;z=16&amp;output=embed"></iframe>
     </div>
   </div>
