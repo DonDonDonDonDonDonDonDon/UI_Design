@@ -8,11 +8,12 @@
       </span>
     </a>
 
-    <div class="flex items-center gap-2 text-sm">
+    <div class="header-actions flex flex-wrap items-center gap-2 text-sm">
+      <button type="button" id="large-text-toggle" aria-pressed="false" class="rounded-lg border border-white/40 px-3 py-2 font-semibold transition hover:bg-white/10">大字模式</button>
+      {% if not user.is_authenticated or user.account != "Manager" %}<button type="button" id="feedback-open" class="rounded-lg bg-white/15 px-3 py-2 font-semibold transition hover:bg-white/25" aria-haspopup="dialog" aria-controls="feedback-dialog">意見回饋</button>{% endif %}
       {% if user.is_authenticated %}
         {% if user.account == "Manager" %}<a href="{% url 'management:dashboard' %}" class="rounded-lg px-3 py-1.5 transition hover:bg-white/10">後台管理</a>{% endif %}
         <span class="hidden sm:inline">你好，{{ user.account }}</span>
-        {% if user.account != "Manager" %}<button type="button" id="feedback-open" class="rounded-lg bg-white/10 px-3 py-1.5 transition hover:bg-white/20" aria-haspopup="dialog" aria-controls="feedback-dialog">意見回饋</button>{% endif %}
         <form method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}
           <button type="submit" class="rounded-lg bg-white/10 px-3 py-1.5 transition hover:bg-white/20">登出</button>
@@ -25,7 +26,7 @@
   </div>
 </header>
 
-{% if user.is_authenticated and user.account != "Manager" %}
+{% if not user.is_authenticated or user.account != "Manager" %}
 <dialog id="feedback-dialog" class="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-slate-950/50" aria-labelledby="feedback-title">
   <div class="flex items-start justify-between border-b border-slate-100 px-6 py-5">
     <div>
@@ -38,7 +39,7 @@
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <input type="hidden" name="feedback_type" value="">
-    <p class="-mt-2 text-sm text-slate-500">回饋會記錄在目前登入的 {{ user.account }} 帳號下。</p>
+    <p class="-mt-2 text-sm text-slate-500">{% if user.is_authenticated %}回饋會記錄在目前登入的 {{ user.account }} 帳號下。{% else %}目前以訪客身分匿名提交回饋。聯絡方式可留空。{% endif %}</p>
     <p id="feedback-error" class="hidden rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">無法更新表單驗證，請重新整理頁面後再試一次。</p>
     <fieldset>
       <legend class="field-label mb-3">你覺得這個網站如何？</legend>

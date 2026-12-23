@@ -1,0 +1,9 @@
+{% url 'core:home' as home_url %}
+{% if current_label %}
+<nav class="breadcrumb" aria-label="麵包屑導覽">
+  <a href="{{ home_url }}">首頁</a>
+  {% if parent_url %}<span aria-hidden="true">&gt;</span><a href="{{ parent_url }}">{{ parent_label }}</a>{% endif %}
+  {% if subcategory_url %}<span aria-hidden="true">&gt;</span><a href="{{ subcategory_url }}">{{ subcategory_label }}</a>{% endif %}
+  <span aria-hidden="true">&gt;</span><a href="{{ request.get_full_path }}" aria-current="page">{{ current_label }}</a>
+</nav>
+{% endif %}

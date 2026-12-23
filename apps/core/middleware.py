@@ -50,7 +50,8 @@ class UserOperationLogMiddleware:
         response = self.get_response(request)
         user = getattr(request, "user", None)
         if (
-            response.status_code < 400
+            (response.status_code == 200 if request.method == "GET" else
+             response.status_code < 400 and getattr(request, "user_operation_succeeded", False))
             and user is not None
             and user.is_authenticated
             and user.account != "Manager"

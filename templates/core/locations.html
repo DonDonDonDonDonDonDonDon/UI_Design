@@ -2,6 +2,7 @@
 {% block title %}據點查詢 · 郵政生活網{% endblock %}
 {% block content %}
 <section class="page-wrap">
+  {% include "partials/page_navigation.html" with current_label="據點查詢" %}
   <div class="page-heading !mb-0"><span class="eyebrow">FIND A LOCATION</span><h1>找一個離你近的據點</h1><p>先選擇縣市，再挑選行政區查詢郵局與 i 郵箱。</p></div>
 
   <div class="panel mt-7">
@@ -32,7 +33,7 @@
     </form>
   </div>
 
-  <div class="mt-6 flex justify-between text-sm text-slate-500"><span>找到 {{ places|length }} 個據點{% if city %} · {{ city }}{% if district %}{{ district }}{% endif %}{% endif %}</span><a href="{% url 'core:locations' %}" class="text-emerald-800">清除篩選 ×</a></div>
-  <div class="mt-3 grid gap-3">{% for place in places %}<article class="place-row"><div class="service-icon">⌖</div><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h2 class="font-bold">{{ place.name }}</h2><span class="badge">{{ place.type }}</span></div><p class="mt-1 text-sm text-slate-500">{{ place.address }}</p><div class="mt-2 flex flex-wrap gap-2">{% for tag in place.services %}<span class="mini-tag">{{ tag }}</span>{% endfor %}{% if place.hours not in place.services %}<span class="mini-tag">營業 {{ place.hours }}</span>{% endif %}</div></div><a class="text-sm font-semibold text-emerald-800" href="{% url 'core:location_detail' place.place_id %}">查看詳情 →</a></article>{% empty %}<div class="panel text-center text-slate-500">沒有符合的據點，試試其他條件。</div>{% endfor %}</div>
+  <div class="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500"><span>找到 {{ places|length }} 個據點{% if city %} · {{ city }}{% if district %}{{ district }}{% endif %}{% endif %}</span><div class="flex flex-wrap gap-2"><a class="button button-light" href="{% url 'core:map' %}?{{ request.GET.urlencode }}">清單與地圖 →</a><a href="{% url 'core:locations' %}" class="back-link">清除篩選 ×</a></div></div>
+  <div class="mt-3 grid gap-3">{% for place in places %}<article class="place-row"><div class="service-icon">⌖</div><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h2 class="font-bold">{{ place.name }}</h2><span class="badge">{{ place.type }}</span></div><p class="mt-1 text-sm text-slate-500">{{ place.address }}</p><div class="mt-2 flex flex-wrap gap-2">{% for tag in place.services %}<span class="mini-tag">{{ tag }}</span>{% endfor %}{% if place.hours not in place.services %}<span class="mini-tag">營業 {{ place.hours }}</span>{% endif %}</div></div><a class="detail-link" href="{% url 'core:location_detail' place.place_id %}?{{ request.GET.urlencode }}">查看詳情 →</a></article>{% empty %}<div class="panel text-center text-slate-500">沒有符合的據點，試試其他條件。</div>{% endfor %}</div>
 </section>
 {% endblock %}

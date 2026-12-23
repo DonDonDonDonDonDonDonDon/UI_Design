@@ -1,1 +1,29 @@
-{% extends "base.html" %}{% block title %}地圖找據點 · 郵政生活網{% endblock %}{% block content %}<section class="page-wrap"><a class="back-link" href="{% url 'core:locations' %}">← 回據點查詢</a><div class="page-heading"><span class="eyebrow">LOCATION MAP</span><h1>清單與地圖</h1><p>查看各據點位置，規劃順路行程。</p></div><div class="map-layout"><div class="map-list">{% for place in places %}<article class="map-item"><span class="map-pin">⌖</span><div><b>{{ place.name }}</b><p>{{ place.address }}</p><small>{{ place.hours }} · {{ place.type }}</small></div></article>{% endfor %}</div><div class="map-placeholder"><div class="map-grid"></div><span class="pin p1">郵</span><span class="pin p2">i</span><span class="pin p3">郵</span><div class="map-label">臺灣據點示意地圖<br><small>地圖服務整合預留區</small></div></div></div></section>{% endblock %}
+{% extends "base.html" %}
+{% block title %}地圖找據點 · 郵政生活網{% endblock %}
+{% block content %}
+<section class="page-wrap">
+  {% include "partials/page_navigation.html" with parent_url=location_back_url parent_label="據點查詢" current_label="清單與地圖" %}
+  <div class="page-heading"><h1>清單與地圖</h1><p>選擇據點，查看其地圖位置與服務資訊。</p></div>
+  {% if selected_place %}
+  <div class="map-layout">
+    <div class="map-list">
+      {% for place in places %}
+      <article class="map-item {% if place.place_id == selected_place.place_id %}bg-emerald-50{% endif %}">
+        <div class="min-w-0 flex-1">
+          <h2 class="font-bold">{{ place.name }}</h2><p>{{ place.address }}</p><small>{{ place.hours }} · {{ place.type }}</small>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <a class="detail-link" {% if place.place_id == selected_place.place_id %}aria-current="true"{% endif %} href="?city={{ city|urlencode }}&amp;district={{ district|urlencode }}&amp;service={{ service|urlencode }}&amp;place={{ place.place_id }}">在地圖查看</a>
+            <a class="detail-link" href="{% url 'core:location_detail' place.place_id %}?city={{ city|urlencode }}&amp;district={{ district|urlencode }}&amp;service={{ service|urlencode }}&amp;place={{ place.place_id }}&amp;from_map=1">查看詳情</a>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    <div class="flex min-h-[320px] min-w-0 flex-col bg-emerald-50">
+      <div class="p-4"><h2 class="font-bold">{{ selected_place.name }}</h2><p class="mt-1 text-sm text-slate-600">{{ selected_place.address }}</p><a class="detail-link mt-3 bg-white" href="https://www.google.com/maps/search/?api=1&amp;query={{ selected_place.address|urlencode }}" target="_blank" rel="noopener noreferrer">在 Google 地圖開啟 ↗</a></div>
+      <iframe class="min-h-[320px] w-full flex-1 border-0" title="{{ selected_place.name }} 地圖" loading="lazy" src="https://maps.google.com/maps?q={{ selected_place.address|urlencode }}&amp;z=16&amp;output=embed"></iframe>
+    </div>
+  </div>
+  {% else %}<div class="panel text-center">沒有符合條件的據點。<a class="button button-light mt-3" href="{% url 'core:locations' %}">重新篩選</a></div>{% endif %}
+</section>
+{% endblock %}

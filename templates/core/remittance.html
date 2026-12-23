@@ -2,7 +2,9 @@
 {% block title %}取號 · 郵政生活網{% endblock %}
 {% block content %}
 <section class="page-wrap">
-  <div class="page-heading"><span class="eyebrow">QUEUE TICKETS</span><h1>取號</h1><p>掌握現場等候情況，先填資料再從容辦理。</p></div>
+  {% include "partials/page_navigation.html" with current_label="取號" %}
+  <div class="page-heading"><span class="eyebrow">QUEUE TICKETS</span><h1>取號</h1><p>選擇郵局與業務，查看等候人數並取得號碼牌。</p></div>
+  {% include "partials/queue_steps.html" with step=1 %}
   {% if user.is_authenticated %}<a class="button button-light mb-5" href="{% url 'core:ticket' %}">查詢我的號碼牌 →</a>{% endif %}
 
   <div class="panel mb-6">

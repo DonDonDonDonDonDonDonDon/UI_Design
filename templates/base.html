@@ -7,11 +7,33 @@
   <title>{% block title %}郵局網站{% endblock %}</title>
   <meta name="description" content="{% block description %}郵局官方網站{% endblock %}">
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=7">
+  <script>
+    try {
+      document.documentElement.classList.toggle("large-text", localStorage.getItem("postal-large-text") === "true");
+    } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=14">
   {% block extra_head %}{% endblock %}
 </head>
 <body class="flex min-h-full flex-col bg-slate-50 text-slate-800 antialiased" data-user-operation="{{ request.user_operation_name|default:'' }}">
   {% include "partials/header.html" %}
+  <script>
+    (() => {
+      const button = document.getElementById("large-text-toggle");
+      const root = document.documentElement;
+      const update = () => {
+        const enabled = root.classList.contains("large-text");
+        button.setAttribute("aria-pressed", String(enabled));
+        button.textContent = enabled ? "一般字體" : "大字模式";
+      };
+      button.addEventListener("click", () => {
+        const enabled = root.classList.toggle("large-text");
+        try { localStorage.setItem("postal-large-text", String(enabled)); } catch (_) {}
+        update();
+      });
+      update();
+    })();
+  </script>
 
   {% if messages %}
     <div class="mx-auto mt-4 w-full max-w-6xl px-4">
@@ -90,6 +112,11 @@
         window.addEventListener("pagehide", () => {
           flushForegroundTime(true);
           visibleSince = null;
+        });
+        window.addEventListener("pageshow", (event) => {
+          if (event.persisted && document.visibilityState === "visible" && visibleSince === null) {
+            visibleSince = performance.now();
+          }
         });
       })();
     </script>

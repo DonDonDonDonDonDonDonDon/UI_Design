@@ -2,10 +2,19 @@
 {% block title %}{{ place.name }} · 據點詳情{% endblock %}
 {% block content %}
 <section class="page-wrap">
-  <a class="back-link" href="{% url 'core:locations' %}">← 回據點列表</a>
+  {% include "partials/page_navigation.html" with parent_url=location_list_url parent_label="據點查詢" subcategory_url=map_breadcrumb_url subcategory_label="清單與地圖" current_label=place.name %}
   <div class="page-heading"><span class="eyebrow">LOCATION DETAILS</span><h1>{{ place.name }}</h1><p>{{ place.type }}據點服務資訊。</p></div>
   <div class="grid gap-5 {% if place.type == 'i 郵箱' %}md:grid-cols-2{% endif %}">
-    <div class="panel"><span class="service-icon">⌖</span><h2 class="mt-4 text-xl font-bold">位置資訊</h2><p class="mt-3 text-sm text-slate-600">{{ place.address }}</p><a class="mt-3 inline-flex text-sm font-semibold text-emerald-800 hover:underline" href="https://www.google.com/maps/search/?api=1&amp;query={{ place.address|urlencode }}" target="_blank" rel="noopener noreferrer">Google 地圖導航 ↗</a><p class="mt-4 text-sm"><b>服務時間</b><span class="float-right text-emerald-800">{{ place.hours }}</span></p><p class="mt-3 text-sm"><b>服務項目</b><span class="float-right text-emerald-800">{{ place.services|join:"、" }}</span></p></div>
+    <div class="panel">
+      <h2 class="text-xl font-bold">據點資訊</h2>
+      <dl class="mt-4 divide-y divide-slate-100 text-base leading-relaxed">
+        <div class="py-3"><dt class="font-semibold">地址</dt><dd class="mt-1 text-slate-600">{{ place.address }}{% if place.official_name %}<p class="text-sm">官方局名：{{ place.official_name }}</p>{% endif %}</dd></div>
+        <div class="py-3"><dt class="font-semibold">營業時間</dt><dd class="mt-1 text-slate-600">{% if place.business_hours %}{% for hours in place.business_hours %}<p>{{ hours }}</p>{% endfor %}<p class="mt-1 text-sm">遇假期或延時服務請依官方公告。</p>{% else %}{{ place.hours }}（以現場為準）{% endif %}</dd></div>
+        <div class="py-3"><dt class="font-semibold">電話</dt><dd class="mt-1 text-slate-600">{% if place.postal_phone %}<p>郵務：{{ place.postal_phone }}</p><p>儲匯：{{ place.remittance_phone }}</p>{% else %}尚無已確認的據點電話，請使用官方查詢。{% endif %}</dd></div>
+        <div class="py-3"><dt class="font-semibold">服務項目</dt><dd class="mt-2 flex flex-wrap gap-2">{% for service in place.services %}<span class="rounded-full bg-emerald-50 px-3 py-1 text-sm text-emerald-800">{{ service }}</span>{% endfor %}</dd></div>
+      </dl>
+      <div class="mt-4 flex flex-wrap gap-2"><a class="button button-green" href="https://www.google.com/maps/search/?api=1&amp;query={{ place.address|urlencode }}" target="_blank" rel="noopener noreferrer">Google 地圖導航 ↗</a><a class="button button-light" href="{{ place.official_url|default:'https://www.post.gov.tw/post/internet/I_location/index.jsp?ID=1901' }}" target="_blank" rel="noopener noreferrer">官方據點資訊 ↗</a></div>
+    </div>
     {% if place.type == "i 郵箱" %}<div class="panel"><span class="eyebrow">LOCKER AVAILABILITY</span><h2 class="mt-2 text-xl font-bold">格位使用狀況</h2><div class="locker-grid">{% for i in "123456789012" %}<span class="locker {% if forloop.counter|divisibleby:4 %}locker-full{% endif %}">A{{ forloop.counter|stringformat:"02d" }}</span>{% endfor %}</div><div class="mt-4 flex gap-4 text-xs text-slate-500"><span>🟩 可使用</span><span>⬜ 使用中</span></div><p class="mt-4 text-xs text-slate-400">格位狀況為示意資料，實際空位以現場設備為準。</p></div>{% endif %}
   </div>
 </section>

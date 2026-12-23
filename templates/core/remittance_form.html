@@ -2,7 +2,8 @@
 {% block title %}一般業務取號 · 郵政生活網{% endblock %}
 {% block content %}
 <section class="page-wrap">
-  <a class="back-link" href="{% url 'core:remittance' %}">← 回取號</a>
+  {% include "partials/page_navigation.html" with parent_url=queue_back_url parent_label="取號" current_label=service_label %}
+  {% include "partials/queue_steps.html" with step=2 %}
   <div class="page-heading">
     <span class="eyebrow">{% if service == "postal" %}POSTAL COUNTER SERVICE{% else %}GENERAL COUNTER SERVICE{% endif %}</span>
     <h1>{% if service == "postal" %}郵務業務取號{% else %}一般業務取號{% endif %}</h1>
@@ -14,7 +15,11 @@
     <input type="hidden" name="office" value="{{ office_id }}">
     <input type="hidden" name="service" value="{{ service }}">
     <p class="mb-5 rounded-xl bg-[#f3f5ef] px-4 py-3 text-sm">辦理郵局：<b>{{ office.name }}</b></p>
-    <fieldset>
+    {% if service == "postal" %}
+      <input type="hidden" name="business_type" value="postal">
+      <p class="text-base font-semibold">辦理業務：郵務業務</p>
+      <p class="mt-2 text-sm text-slate-600">確認郵局與業務後即可取號。</p>
+    {% else %}<fieldset>
       <legend class="field-label mb-3">{% if service == "postal" %}郵務業務{% else %}請選擇業務類別{% endif %}</legend>
       <div class="grid gap-3 sm:grid-cols-2">
         {% for value, label in business_types %}
@@ -24,7 +29,7 @@
         </label>
         {% endfor %}
       </div>
-    </fieldset>
+    </fieldset>{% endif %}
     <div class="mt-6">
       <button class="button button-green">確認業務並取號 <span>→</span></button>
     </div>

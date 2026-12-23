@@ -1,3 +1,6 @@
+from decimal import Decimal, InvalidOperation, ROUND_CEILING
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.decorators import login_required
@@ -20,11 +23,11 @@ from .models import Feedback, Parcel, RemittanceQueue, RemittanceTicket, UserOpe
 
 
 PLACES = [
-    {"name": "臺北北門郵局", "area": "臺北市中正區", "type": "郵局", "address": "臺北市中正區忠孝西路一段 120 號", "hours": "08:30–17:00", "services": ["郵務", "儲匯"]},
-    {"name": "臺北大安郵局", "area": "臺北市大安區", "type": "郵局", "address": "臺北市大安區信義路三段 89 號", "hours": "08:30–17:00", "services": ["郵務", "儲匯"]},
+    {"name": "臺北北門郵局", "area": "臺北市中正區", "type": "郵局", "address": "臺北市中正區忠孝西路一段 120 號 1 樓", "hours": "平日 08:30–21:00", "services": ["郵務", "儲匯"], "postal_phone": "(02)2361-5752", "remittance_phone": "(02)2381-3135", "official_url": "https://www.post.gov.tw/post/internet/I_location/index_post.jsp?prsb_no=000100-6", "business_hours": ["週一至五 郵務、儲匯 08:30–21:00", "週六 09:00–12:00"]},
+    {"name": "臺北大安郵局", "area": "臺北市大安區", "type": "郵局", "address": "臺北市大安區信義路三段 89 號", "hours": "平日郵務 08:30–17:30", "services": ["郵務", "儲匯"], "postal_phone": "(02)2704-4318", "remittance_phone": "(02)2705-3234", "official_url": "https://www.post.gov.tw/post/internet/I_location/index_post.jsp?prsb_no=000217-1", "business_hours": ["週一至五 郵務 08:30–17:30", "週一至五 儲匯 08:30–17:00", "週六 09:00–12:00"]},
     {"name": "臺北車站 i 郵箱", "area": "臺北市中正區", "type": "i 郵箱", "address": "臺北車站大廳層東側", "hours": "24 小時", "services": ["i 郵箱", "24 小時"]},
-    {"name": "新北板橋郵局", "area": "新北市板橋區", "type": "郵局", "address": "新北市板橋區文化路一段 395 號", "hours": "08:30–17:00", "services": ["郵務", "儲匯"]},
-    {"name": "臺中民權路郵局", "area": "臺中市西區", "type": "郵局", "address": "臺中市西區民權路 86 號", "hours": "08:30–17:00", "services": ["郵務", "儲匯"]},
+    {"name": "新北板橋郵局", "official_name": "板橋文化路郵局", "area": "新北市板橋區", "type": "郵局", "address": "新北市板橋區文化路一段 395 號", "hours": "平日郵務 08:30–19:30", "services": ["郵務", "儲匯"], "postal_phone": "(02)2259-8788", "remittance_phone": "(02)2259-8788", "official_url": "https://www.post.gov.tw/post/internet/I_location/post.jsp?ID=1302&prsb_no=031100-4", "business_hours": ["週一至五 郵務 08:30–19:30", "週一至五 儲匯 08:30–19:00", "週六 郵務、儲匯 09:00–12:00"]},
+    {"name": "臺中民權路郵局", "area": "臺中市中區", "type": "郵局", "address": "臺中市中區民權路 86 號", "hours": "平日郵務 08:30–21:00", "services": ["郵務", "儲匯"], "postal_phone": "(04)2221-5121-226", "remittance_phone": "(04)2221-5121-245", "official_url": "https://www.post.gov.tw/post/internet/I_location/post.jsp?ID=1302&prsb_no=002100-9", "business_hours": ["週一至五 郵務 08:30–21:00", "週一至五 儲匯 08:30–17:30", "週六 郵務、儲匯 09:00–12:00"]},
 ]
 
 # 起重 0.5 公斤 + 每續重 0.5 公斤；資料依中華郵政國際航空包裹常用資費表。
@@ -54,6 +57,13 @@ INTERNATIONAL_AIR_RATES = {
     "spain": ("西班牙", 320, 120, 30),
 }
 
+# 中華郵政航空包裹常用資費表的尺寸分類（公分）。
+INTERNATIONAL_SIZE_LIMITS = {
+    "india": (105, 200), "australia": (105, 200),
+    "united_states": (152, 274), "hawaii": (152, 274),
+    "france": (105, 200), "germany": (105, 200), "spain": (105, 200),
+}
+
 
 class PostageView(TemplateView):
     template_name = "core/postage.html"
@@ -63,6 +73,7 @@ class PostageView(TemplateView):
         request = self.request
         context.update(
             weight=request.GET.get("weight", ""),
+            weight_unit=request.GET.get("weight_unit", "g"),
             kind=request.GET.get("kind", "parcel"),
             international_country=request.GET.get("international_country", "japan"),
             region=request.GET.get("region", "across"),
@@ -90,8 +101,14 @@ class PostageView(TemplateView):
                 ("bag2", "寶貝便利袋（氣泡布）", "29.5 × 22 cm", 70, 0),
             ],
             international_countries=[
-                (code, data[0], data[3])
+                (code, data[0], data[3], *INTERNATIONAL_SIZE_LIMITS.get(code, (150, 300)))
                 for code, data in INTERNATIONAL_AIR_RATES.items()
+            ],
+            popular_rates=[
+                (INTERNATIONAL_AIR_RATES[code][0], INTERNATIONAL_AIR_RATES[code][1],
+                 INTERNATIONAL_AIR_RATES[code][1] + INTERNATIONAL_AIR_RATES[code][2],
+                 INTERNATIONAL_AIR_RATES[code][3])
+                for code in ("japan", "south_korea", "hong_kong", "united_states", "singapore")
             ],
         )
         selected_country = INTERNATIONAL_AIR_RATES.get(context["international_country"])
@@ -114,13 +131,15 @@ class PostageView(TemplateView):
             return context
 
         try:
-            weight = int(context["weight"])
-            max_weight = 30000 if context["kind"] == "international" else 20000
-            if weight < 1 or weight > max_weight:
+            unit = context["weight_unit"]
+            if unit not in ("g", "kg"):
                 raise ValueError
-        except (ValueError, TypeError):
-            limit = "30,000" if context["kind"] == "international" else "20,000"
-            context["error"] = f"請輸入 1 至 {limit} 公克的有效重量。"
+            weight = Decimal(context["weight"]) * (1000 if unit == "kg" else 1)
+            if not weight.is_finite() or weight < 1 or weight > context["weight_max"] or weight != weight.to_integral_value():
+                raise ValueError
+            weight = int(weight)
+        except (InvalidOperation, ValueError, TypeError, OverflowError):
+            context["error"] = f"請輸入 1 公克至 {context['weight_limit_kg']} 公斤的有效重量（最小單位 1 公克）。"
             return context
 
         if context["kind"] == "international":
@@ -133,15 +152,20 @@ class PostageView(TemplateView):
                 context["error"] = f"{country}國際航空包裹限重 {country_limit} 公斤。"
                 return context
             try:
-                dimensions = [int(context[key]) for key in ("length", "width", "height")]
-                if any(value < 1 for value in dimensions):
+                dimensions = [Decimal(context[key]) for key in ("length", "width", "height")]
+                if any(not value.is_finite() or value <= 0 for value in dimensions):
                     raise ValueError
-            except (ValueError, TypeError):
+            except (InvalidOperation, ValueError, TypeError):
                 context["error"] = "國際包裹請填寫完整且大於 0 的長、寬、高。"
                 return context
-            volumetric_grams = (dimensions[0] * dimensions[1] * dimensions[2] + 5) // 6
+            longest, middle, shortest = sorted(dimensions, reverse=True)
+            side_limit, girth_limit = INTERNATIONAL_SIZE_LIMITS.get(context["international_country"], (150, 300))
+            if longest > side_limit or longest + 2 * (middle + shortest) > girth_limit:
+                context["error"] = f"此目的地尺寸上限為最長邊 {side_limit} 公分、最長邊加兩倍寬高 {girth_limit} 公分。"
+                return context
+            volumetric_grams = (dimensions[0] * dimensions[1] * dimensions[2] / 6).to_integral_value(rounding=ROUND_CEILING)
             chargeable_grams = max(weight, volumetric_grams)
-            billable_half_kilos = (chargeable_grams + 499) // 500
+            billable_half_kilos = int((chargeable_grams + 499) // 500)
             chargeable_kg = billable_half_kilos / 2
             if chargeable_kg > country_limit:
                 context["error"] = f"{country}計費重量上限為 {country_limit} 公斤（實重與材積重取較重者）。"
@@ -192,10 +216,10 @@ class PostageView(TemplateView):
         dimensions = None
         if delivery == "locker":
             try:
-                dimensions = [int(context[key]) for key in ("length", "width", "height")]
-                if any(value < 1 for value in dimensions):
+                dimensions = [Decimal(context[key]) for key in ("length", "width", "height")]
+                if any(not value.is_finite() or value <= 0 for value in dimensions):
                     raise ValueError
-            except (ValueError, TypeError):
+            except (InvalidOperation, ValueError, TypeError):
                 context["error"] = "i 郵箱取件請填寫完整且大於 0 的長、寬、高。"
                 return context
             sorted_dimensions = sorted(dimensions, reverse=True)
@@ -255,12 +279,15 @@ class LocationsView(TemplateView):
         return context
 
 
-class LocationMapView(TemplateView):
+class LocationMapView(LocationsView):
     template_name = "core/map.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["places"] = PLACES
+        places = context["places"]
+        selected_id = self.request.GET.get("place", "")
+        context["selected_place"] = next((place for place in places if str(place["place_id"]) == selected_id), places[0] if places else None)
+        context["location_back_url"] = reverse("core:locations") + "?" + urlencode({"city": context["city"], "district": context["district"], "service": context["service"]})
         return context
 
 
@@ -273,6 +300,17 @@ class LocationDetailView(TemplateView):
         if place_id is None or place_id < 0 or place_id >= len(PLACES):
             raise Http404("找不到這個據點")
         context["place"] = PLACES[place_id]
+        query = self.request.GET.copy()
+        source = query.pop("from_map", [])
+        list_query = query.copy()
+        list_query.pop("place", None)
+        context["location_list_url"] = reverse("core:locations")
+        if list_query:
+            context["location_list_url"] += "?" + list_query.urlencode()
+        if source:
+            context["map_breadcrumb_url"] = reverse("core:map")
+            if query:
+                context["map_breadcrumb_url"] += "?" + query.urlencode()
         return context
 
 
@@ -327,18 +365,19 @@ def issue_remittance_ticket(user, office, business_type):
         business_type=business_type,
     ).first()
     if existing_ticket:
-        return existing_ticket
+        return existing_ticket, False
 
     queue.waiting_people += 1
     queue.last_ticket_number += 1
     queue.save(update_fields=("waiting_people", "last_ticket_number", "updated_at"))
-    return RemittanceTicket.objects.create(
+    ticket = RemittanceTicket.objects.create(
         user=user,
         office_name=office["name"],
         business_type=business_type,
         ticket_number=f"A{queue.last_ticket_number:03d}",
         people_ahead=queue.waiting_people - 1,
     )
+    return ticket, True
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -352,9 +391,12 @@ class RemittanceFormView(LoginRequiredMixin, TemplateView):
         service = self.request.GET.get("service", "general")
         if service not in {"general", "postal"}:
             service = "general"
-        context["office_id"] = office_id
-        context["office"] = get_remittance_office(office_id)
+        office = get_remittance_office(office_id)
+        context["office_id"] = PLACES.index(office)
+        context["office"] = office
+        context["queue_back_url"] = reverse("core:remittance") + "?" + urlencode({"city": office["area"][:3], "district": office["area"][3:]})
         context["service"] = service
+        context["service_label"] = "郵務業務取號" if service == "postal" else "一般業務取號"
         context["business_types"] = (
             [("postal", "郵務業務")]
             if service == "postal"
@@ -378,7 +420,8 @@ class RemittanceFormView(LoginRequiredMixin, TemplateView):
                 f"{reverse('core:remittance_form')}?office={PLACES.index(office)}&service={service}"
             )
         request.session["remittance_office"] = PLACES.index(office)
-        ticket = issue_remittance_ticket(request.user, office, business_type)
+        ticket, created = issue_remittance_ticket(request.user, office, business_type)
+        request.user_operation_succeeded = created
         return redirect(f"{reverse('core:ticket')}?ticket={ticket.pk}")
 
 
@@ -398,6 +441,12 @@ class TicketView(LoginRequiredMixin, TemplateView):
         )
         context["my_tickets"] = tickets
         context["selected_ticket"] = selected_ticket
+        if selected_ticket:
+            office_id = next((index for index, office in enumerate(PLACES) if office["name"] == selected_ticket.office_name), None)
+            if office_id is not None:
+                service = "postal" if selected_ticket.business_type == "postal" else "general"
+                context["queue_back_url"] = reverse("core:remittance_form") + "?" + urlencode({"office": office_id, "service": service})
+                context["queue_breadcrumb_label"] = "郵務業務取號" if service == "postal" else "一般業務取號"
         return context
 
     def post(self, request, *args, **kwargs):
@@ -405,7 +454,8 @@ class TicketView(LoginRequiredMixin, TemplateView):
         business_type = request.POST.get("business_type", "")
         if business_type not in dict(RemittanceTicket.BUSINESS_TYPES):
             return redirect("core:remittance")
-        ticket = issue_remittance_ticket(request.user, office, business_type)
+        ticket, created = issue_remittance_ticket(request.user, office, business_type)
+        request.user_operation_succeeded = created
         return redirect(f"{reverse('core:ticket')}?ticket={ticket.pk}")
 
 
@@ -421,9 +471,23 @@ class TrackingView(LoginRequiredMixin, TemplateView):
             parcel.route_stations = parcel.get_route_steps()
         for parcel in received:
             parcel.route_stations = parcel.get_route_steps()
+        tracking_number = self.request.GET.get("number", "").strip()
+        demo_number = "DEMO-UX-001"
+        if tracking_number.upper() == demo_number:
+            sample = Parcel(tracking_number=demo_number, package_type=Parcel.PackageType.BOX,
+                            origin_office="臺北北門郵局", destination_office="板橋文化路郵局",
+                            current_status=Parcel.Status.IN_TRANSIT, current_location="臺北郵件處理中心")
+            sample.route_stations = sample.get_route_steps()
+            context["demo_parcel"] = sample
+        elif tracking_number:
+            sent = [parcel for parcel in sent if parcel.tracking_number.upper() == tracking_number.upper()]
+            received = [parcel for parcel in received if parcel.tracking_number.upper() == tracking_number.upper()]
+            context["tracking_not_found"] = not sent and not received
         context.update(
             sent_parcels=sent,
             received_parcels=received,
+            tracking_number=tracking_number,
+            demo_number=demo_number,
         )
         return context
 
@@ -432,9 +496,7 @@ class HomeView(TemplateView):
     template_name = "home.html"
 
 
-class FeedbackSubmitView(LoginRequiredMixin, View):
-    login_url = "accounts:login"
-
+class FeedbackSubmitView(View):
     def post(self, request, *args, **kwargs):
         form = FeedbackForm(request.POST)
         next_url = request.POST.get("next", "")
@@ -447,10 +509,11 @@ class FeedbackSubmitView(LoginRequiredMixin, View):
 
         if form.is_valid():
             Feedback.objects.create(
-                user=request.user,
-                account_name=request.user.account,
+                user=request.user if request.user.is_authenticated else None,
+                account_name=request.user.account if request.user.is_authenticated else "匿名",
                 **form.cleaned_data,
             )
+            request.user_operation_succeeded = True
             messages.success(request, "回饋已記錄，謝謝你的參與。")
         else:
             messages.error(request, "請確認回饋內容並重新送出。")

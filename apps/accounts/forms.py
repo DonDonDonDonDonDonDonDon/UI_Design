@@ -48,8 +48,8 @@ class RegisterForm(forms.ModelForm):
     password1 = forms.CharField(
         label="密碼",
         strip=False,
-        help_text="至少 8 個字元，避免使用常見或純數字密碼。",
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        help_text="至少 8 個字元，不可為純數字、常見密碼或與帳號、電話過於相似。",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "minlength": 8}),
     )
     password2 = forms.CharField(
         label="確認密碼",

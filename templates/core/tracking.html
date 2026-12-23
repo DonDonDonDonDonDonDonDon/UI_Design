@@ -1,7 +1,29 @@
 {% extends "base.html" %}{% block title %}查詢包裹 · 郵政生活網{% endblock %}{% block content %}
 <section class="page-wrap">
-  <a class="back-link" href="{% url 'core:home' %}">← 回首頁</a>
+  {% include "partials/page_navigation.html" with current_label="查詢包裹" %}
   <div class="page-heading"><span class="eyebrow">TRACK YOUR ITEMS</span><h1>我的包裹</h1><p>查看自己寄出的包裹，也能追蹤寄給你的郵件。</p></div>
+
+  <div class="panel" id="tracking-lookup">
+    <h2 class="mb-3 text-xl font-bold">輸入郵件單號查詢</h2>
+    <form method="get" action="{% url 'core:tracking' %}">
+      <label class="field-label" for="tracking-number">郵件單號</label>
+      <div class="tracking-search-row mt-2">
+        <input id="tracking-number" type="text" name="number" maxlength="32" value="{{ tracking_number }}" placeholder="例如：DEMO-UX-001" autocomplete="off" required>
+        <button class="button button-green" type="submit">查詢包裹 →</button>
+      </div>
+      {% if tracking_number %}<a class="button button-light mt-3" href="{% url 'core:tracking' %}">顯示全部包裹</a>{% endif %}
+    </form>
+    <div class="mt-3 flex flex-wrap items-center gap-3"><span class="text-sm text-slate-600">範例單號：<b>{{ demo_number }}</b>（示範資料）</span><a class="button button-light" href="{% url 'core:tracking' %}?number={{ demo_number }}">試查範例包裹 →</a></div>
+    {% if tracking_not_found %}<p class="mt-3 text-sm text-slate-600" role="status">未找到與你相關的包裹，請確認單號或使用範例。</p>{% endif %}
+  </div>
+  {% if demo_parcel %}
+    <article class="parcel-card mt-5" aria-label="示範查詢結果">
+      <div class="flex flex-wrap items-center justify-between gap-3"><div><span class="mini-tag">示範資料</span><h2 class="mt-2 font-bold">{{ demo_parcel.tracking_number }}</h2><p class="text-sm text-slate-600">{{ demo_parcel.get_package_type_display }}</p></div><span class="parcel-status status-{{ demo_parcel.current_status }}">{{ demo_parcel.get_current_status_display }}</span></div>
+      <div class="parcel-section-divider"></div>
+      <div class="parcel-route">{% for step in demo_parcel.route_stations %}<span class="route-box{% if step.current %} route-box-current{% elif step.passed %} route-box-passed{% endif %}"><small>{{ step.role }}</small><b>{{ step.name }}</b></span>{% if not forloop.last %}<span class="route-connector{% if step.connector_passed %} route-connector-passed{% endif %}" aria-hidden="true">→</span>{% endif %}{% endfor %}</div>
+      <p class="mt-3 text-sm text-slate-500">此範例僅供課堂功能測試。</p>
+    </article>
+  {% endif %}
 
   <div class="mt-8 space-y-8">
       <section id="sent">

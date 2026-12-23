@@ -106,6 +106,12 @@ UI_Design/
 
 ## 常用指令
 
+執行功能回歸測試（使用獨立的記憶體 SQLite 資料庫，不連線正式 Neon 資料庫）：
+
+```powershell
+.venv\Scripts\python.exe manage.py test --settings=config.settings.test --noinput
+```
+
 ```powershell
 # 套用模型變更
 .venv\Scripts\python.exe manage.py makemigrations

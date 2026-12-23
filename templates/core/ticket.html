@@ -2,7 +2,9 @@
 {% block title %}我的號碼牌 · 郵政生活網{% endblock %}
 {% block content %}
 <section class="page-wrap">
-  <a class="back-link" href="{% url 'core:remittance' %}">← 回取號</a>
+  {% url 'core:remittance' as queue_url %}
+  {% include "partials/page_navigation.html" with parent_url=queue_url parent_label="取號" subcategory_url=queue_back_url subcategory_label=queue_breadcrumb_label current_label="我的號碼牌" %}
+  {% if selected_ticket %}{% include "partials/queue_steps.html" with step=3 %}{% endif %}
   <div class="page-heading">
     <span class="eyebrow">MY DIGITAL QUEUE TICKETS</span>
     <h1>我的號碼牌</h1>

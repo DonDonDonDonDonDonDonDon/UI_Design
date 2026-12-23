@@ -4,7 +4,7 @@
 
 {% block content %}
 <section class="page-wrap">
-  <a class="back-link" href="{% url 'core:home' %}">← 回首頁</a>
+  {% include "partials/page_navigation.html" with current_label="郵資試算" %}
   <div class="page-heading">
     <span class="eyebrow">POSTAGE CALCULATOR</span>
     <h1>郵資試算</h1>
@@ -27,11 +27,20 @@
       </select>
 
       <div class="mt-6 grid gap-5 sm:grid-cols-2">
-        <label class="field-label sm:col-span-2">
-          包裹重量（公克）
-          <input type="number" name="weight" min="1" max="{{ weight_max }}" step="1" value="{{ weight }}" placeholder="例如 1,200" required data-weight-input>
+        <div class="min-w-0 sm:col-span-2">
+          <label class="field-label" for="package-weight">包裹重量</label>
+          <div class="postage-weight-row mt-2">
+            <input id="package-weight" type="number" name="weight" min="{% if weight_unit == 'kg' %}0.001{% else %}1{% endif %}" step="{% if weight_unit == 'kg' %}0.001{% else %}1{% endif %}" value="{{ weight }}" placeholder="輸入重量" required data-weight-input>
+            <select name="weight_unit" aria-label="重量單位" data-weight-unit>
+              <option value="g" {% if weight_unit == "g" %}selected{% endif %}>公克 g</option>
+              <option value="kg" {% if weight_unit == "kg" %}selected{% endif %}>公斤 kg</option>
+            </select>
+          </div>
+          <div class="mt-2 flex flex-wrap gap-2" aria-label="常用重量">
+            <button class="chip" type="button" data-weight-preset="500">500 g</button><button class="chip" type="button" data-weight-preset="1000">1 kg</button><button class="chip" type="button" data-weight-preset="5000">5 kg</button><button class="chip" type="button" data-weight-preset="10000">10 kg</button>
+          </div>
           <small class="mt-1 block font-normal text-slate-500" data-weight-help>{% if kind == "international" %}此目的地限重 {{ weight_limit_kg }} 公斤以內。{% else %}國內普通包裹限重 20 公斤。{% endif %}</small>
-        </label>
+        </div>
 
         <fieldset class="sm:col-span-2" data-parcel-fields {% if kind != "parcel" %}hidden{% endif %}>
           <div class="grid gap-5 sm:grid-cols-2">
@@ -45,13 +54,8 @@
                 {% for value, label in delivery_options %}<option value="{{ value }}" {% if delivery == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
               </select>
             </label>
-            <div class="grid gap-3 sm:col-span-2 sm:grid-cols-3" data-dimensions {% if delivery != "locker" %}hidden{% endif %}>
-              <label class="field-label">長（公分）<input type="number" name="length" min="1" value="{{ length }}" placeholder="長"></label>
-              <label class="field-label">寬（公分）<input type="number" name="width" min="1" value="{{ width }}" placeholder="寬"></label>
-              <label class="field-label">高（公分）<input type="number" name="height" min="1" value="{{ height }}" placeholder="高"></label>
-              <p class="text-xs font-normal text-slate-500 sm:col-span-3">i 郵箱尺寸上限：最長邊 45 公分、次長邊 34 公分、第三邊 27 公分，三邊合計 105 公分。</p>
-            </div>
           </div>
+          <p class="mt-2 text-sm text-slate-600" data-home-limit>宅配普通包裹：最小面 14 × 9 公分，三邊合計不逾 150 公分。特殊件依<a class="text-emerald-800 underline" href="https://www.post.gov.tw/post/internet/Postal/index.jsp?ID=2030101" target="_blank" rel="noopener noreferrer">官方規定</a>。</p>
         </fieldset>
 
         <fieldset class="sm:col-span-2" data-box-fields {% if kind != "box" %}hidden{% endif %}>
@@ -66,21 +70,26 @@
             <input type="checkbox" name="reused" value="yes" {% if reused %}checked{% endif %}>
             <span>重複使用原便利箱（袋）{% if box_size == "bag1" or box_size == "bag2" %}（此款無折抵）{% else %}，套用郵資折抵{% endif %}</span>
           </label>
-          <p class="mt-3 text-xs text-slate-500">便利箱（袋）國內採單一價格；請勿改變原包材形狀。</p>
+          <p class="mt-3 text-sm text-slate-600">本試算限重 20 公斤，尺寸以選定的原包材為準。<a class="text-emerald-800 underline" href="https://www.post.gov.tw/post/internet/box/index_2_2.jsp?id=3" target="_blank" rel="noopener noreferrer">官方便利箱袋規格</a></p>
         </fieldset>
 
         <fieldset class="sm:col-span-2" data-international-fields {% if kind != "international" %}hidden{% endif %}>
           <label class="field-label">寄達國家／地區
             <select name="international_country" class="mt-2" data-country-select>
-              {% for value, label, max_weight in international_countries %}<option value="{{ value }}" data-max-weight="{{ max_weight }}" {% if international_country == value %}selected{% endif %}>{{ label }}（限重 {{ max_weight }} 公斤）</option>{% endfor %}
+              {% for value, label, max_weight, max_side, max_girth in international_countries %}<option value="{{ value }}" data-max-weight="{{ max_weight }}" data-max-side="{{ max_side }}" data-max-girth="{{ max_girth }}" {% if international_country == value %}selected{% endif %}>{{ label }}（限重 {{ max_weight }} 公斤）</option>{% endfor %}
             </select>
           </label>
-          <div class="mt-4 grid gap-3 sm:grid-cols-3">
-            <label class="field-label">長（公分）<input type="number" name="length" min="1" value="{{ length }}" placeholder="長"></label>
-            <label class="field-label">寬（公分）<input type="number" name="width" min="1" value="{{ width }}" placeholder="寬"></label>
-            <label class="field-label">高（公分）<input type="number" name="height" min="1" value="{{ height }}" placeholder="高"></label>
-          </div>
           <p class="mt-3 text-xs leading-5 text-slate-500">國際包裹以實際重量與材積重量較重者計費；材積重量＝長 × 寬 × 高 ÷ 6,000。每 0.5 公斤進位計價。請另確認目的地尺寸及禁寄物規定。</p>
+        </fieldset>
+        <fieldset class="sm:col-span-2" data-dimensions {% if kind != "international" and delivery != "locker" or kind == "box" %}hidden{% endif %}>
+          <legend class="field-label mb-2">包裹尺寸（公分）</legend>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <label class="field-label">長<input type="number" name="length" min="0.1" step="0.1" value="{{ length }}" placeholder="長"></label>
+            <label class="field-label">寬<input type="number" name="width" min="0.1" step="0.1" value="{{ width }}" placeholder="寬"></label>
+            <label class="field-label">高<input type="number" name="height" min="0.1" step="0.1" value="{{ height }}" placeholder="高"></label>
+          </div>
+          <p class="mt-2 text-sm text-slate-600" data-locker-limit>i 郵箱上限：最長邊 45 公分、次長邊 34 公分、第三邊 27 公分，三邊合計 105 公分。<a class="text-emerald-800 underline" href="https://ezpost.post.gov.tw/ibox/qa.aspx?cid=7" target="_blank" rel="noopener noreferrer">官方尺寸說明</a></p>
+          <p class="mt-2 text-sm text-slate-600" data-international-limit hidden></p>
         </fieldset>
       </div>
 
@@ -130,6 +139,12 @@
       {% endif %}
     </aside>
   </div>
+  <div class="panel mt-6">
+    <h2 class="text-lg font-bold">常用國際目的地郵資參考</h2>
+    <p class="mt-2 text-sm text-slate-600">航空包裹基本資費（新臺幣）。依計費重量估算，附加費另計。</p>
+    <div class="mt-3 overflow-x-auto"><table class="w-full min-w-[300px] text-left text-sm"><thead><tr class="border-b border-slate-200"><th class="p-2">目的地</th><th class="p-2">0.5 kg</th><th class="p-2">1 kg</th><th class="p-2">限重</th></tr></thead><tbody>{% for name, half, full, limit in popular_rates %}<tr class="border-b border-slate-100"><th class="p-2 font-medium">{{ name }}</th><td class="p-2">NT$ {{ half }}</td><td class="p-2">NT$ {{ full }}</td><td class="p-2">{{ limit }} kg</td></tr>{% endfor %}</tbody></table></div>
+    <a class="back-link mt-2" href="https://www.post.gov.tw/post/APP/a_mail/index.jsp?ID=13202" target="_blank" rel="noopener noreferrer">官方航空包裹常用資費表 ↗</a>
+  </div>
 
   <div class="mt-6 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
     <div><b class="text-sm">需要其他國家或國際寄件方式？</b><p class="mt-1 text-xs text-slate-500">目前提供常用國家的航空包裹估算；其他目的地、陸空／水陸方式與特殊附加費請查官方資費。</p></div>
@@ -148,6 +163,8 @@
     const dimensions = form.querySelector("[data-dimensions]");
     const country = form.querySelector("[data-country-select]");
     const weightInput = form.querySelector("[data-weight-input]");
+    const weightUnit = form.querySelector("[data-weight-unit]");
+    let previousUnit = weightUnit.value;
     const weightHelp = form.querySelector("[data-weight-help]");
     const updateFields = () => {
       const isBox = kind.value === "box";
@@ -155,16 +172,39 @@
       parcelFields.hidden = isBox || isInternational;
       boxFields.hidden = !isBox;
       internationalFields.hidden = !isInternational;
-      dimensions.hidden = isBox || isInternational || delivery.value !== "locker";
-      const countryLimit = country.selectedOptions[0].dataset.maxWeight;
-      weightInput.max = isInternational ? Number(countryLimit) * 1000 : 20000;
+      dimensions.hidden = isBox || (!isInternational && delivery.value !== "locker");
+      [parcelFields, boxFields, internationalFields, dimensions].forEach(fields => {
+        fields.disabled = fields.hidden;
+      });
+      dimensions.querySelectorAll("input").forEach(input => { input.required = !dimensions.hidden; });
+      form.querySelector("[data-locker-limit]").hidden = isInternational;
+      const countryData = country.selectedOptions[0].dataset;
+      const countryLimit = Number(countryData.maxWeight);
+      const internationalLimit = form.querySelector("[data-international-limit]");
+      internationalLimit.hidden = !isInternational;
+      internationalLimit.textContent = `最長邊不逾 ${countryData.maxSide} 公分，最長邊加兩倍寬高不逾 ${countryData.maxGirth} 公分。`;
+      form.querySelector("[data-home-limit]").hidden = delivery.value === "locker";
+      weightInput.max = (isInternational ? countryLimit : 20) * (weightUnit.value === "g" ? 1000 : 1);
+      weightInput.min = weightInput.step = weightUnit.value === "g" ? "1" : "0.001";
       weightHelp.textContent = isInternational
         ? `此目的地限重 ${countryLimit} 公斤以內。`
-        : "國內普通包裹限重 20 公斤。";
+        : isBox ? "便利箱／袋試算限重 20 公斤。" : "國內普通包裹限重 20 公斤。";
     };
     kind.addEventListener("change", updateFields);
     delivery.addEventListener("change", updateFields);
     country.addEventListener("change", updateFields);
+    weightUnit.addEventListener("change", () => {
+      if (weightInput.value !== "") {
+        const grams = Number(weightInput.value) * (previousUnit === "kg" ? 1000 : 1);
+        weightInput.value = String(Math.round(grams) / (weightUnit.value === "kg" ? 1000 : 1));
+      }
+      previousUnit = weightUnit.value;
+      updateFields();
+    });
+    form.querySelectorAll("[data-weight-preset]").forEach(button => button.addEventListener("click", () => {
+      weightInput.value = String(Number(button.dataset.weightPreset) / (weightUnit.value === "kg" ? 1000 : 1));
+      weightInput.focus();
+    }));
     updateFields();
   })();
 </script>

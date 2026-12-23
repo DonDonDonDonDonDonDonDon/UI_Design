@@ -1,0 +1,5 @@
+<ol class="queue-steps" aria-label="取號流程">
+  <li {% if step == 1 %}aria-current="step"{% elif step > 1 %}class="step-complete"{% endif %}>1. 選擇郵局</li>
+  <li {% if step == 2 %}aria-current="step"{% elif step > 2 %}class="step-complete"{% endif %}>2. 選擇業務並取號</li>
+  <li {% if step == 3 %}aria-current="step"{% endif %}>3. 查看號碼牌</li>
+</ol>
