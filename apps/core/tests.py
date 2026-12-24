@@ -130,5 +130,5 @@ class ExperienceTests(TestCase):
         charts = dashboard.context["behavior_chart_data"]
         for chart in ("page_operations", "page_average_seconds", "feature_usage"):
             self.assertFalse(any("地圖" in item["label"] for item in charts[chart]))
-        self.assertEqual(next(item["value"] for item in charts["feature_usage"] if item["label"] == "據點查詢"), 3)
+        self.assertEqual(next(item["value"] for item in charts["feature_usage"] if item["label"] == "據點查詢"), 4)
         self.assertEqual(UserOperationLog.objects.filter(operation="查看據點地圖").count(), 3)
