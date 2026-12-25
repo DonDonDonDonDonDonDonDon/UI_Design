@@ -81,6 +81,13 @@ class NearestOfficeTests(SimpleTestCase):
                 self.assertTrue(all(p["type"] == "郵局" for p in response.context["nearest_offices"]))
                 self.assertContains(response, "推估最近")
 
+    def test_geolocation_button_and_office_coordinates(self):
+        response = self.client.get(reverse("core:locations"), {"city": "臺中市"})
+        self.assertContains(response, 'id="use-location"')
+        # 定位要比較全部郵局，不受縣市篩選影響，也不含 i 郵箱。
+        self.assertContains(response, "data-lat=", count=4)
+        self.assertContains(response, 'data-lat="25.0473" data-lng="121.5115"')
+
     def test_close_distances_suggest_both_offices(self):
         hint = "兩間距離相近"
         self.assertContains(self.nearest("臺北市中正區杭州南路二段"), hint)

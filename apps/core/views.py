@@ -317,6 +317,7 @@ class LocationsView(TemplateView):
             places = [p for p in places if p["area"] == f"{city}{district}"]
         if service != "全部服務":
             places = [p for p in places if service in p["services"]]
+        context["post_offices"] = [dict(place, place_id=index) for index, place in enumerate(PLACES) if place["type"] == "郵局"]
         context.update(places=places, city=city, district=district, cities=cities, districts=districts,
                        service=service, services=["全部服務", "郵務", "儲匯", "i 郵箱", "24 小時"])
         return context
