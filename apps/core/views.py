@@ -1,4 +1,6 @@
+import re
 from decimal import Decimal, InvalidOperation, ROUND_CEILING
+from math import asin, cos, radians, sin, sqrt
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -17,17 +19,18 @@ from django.views.decorators.http import require_POST
 from django.views import View
 from django.views.generic import TemplateView
 
+from .districts import DISTRICTS
 from .forms import FeedbackForm
 from .middleware import OPERATION_LABELS
 from .models import Feedback, Parcel, RemittanceQueue, RemittanceTicket, UserOperationLog
 
 
 PLACES = [
-    {"name": "臺北北門郵局", "area": "臺北市中正區", "type": "郵局", "address": "臺北市中正區忠孝西路一段 120 號 1 樓", "hours": "平日 08:30–21:00", "services": ["郵務", "儲匯"], "postal_phone": "(02)2361-5752", "remittance_phone": "(02)2381-3135", "map_url": "https://maps.app.goo.gl/mL9xUY4RvbTue1VA7", "official_url": "https://www.post.gov.tw/post/internet/I_location/index_post.jsp?prsb_no=000100-6", "business_hours": ["週一至五 郵務、儲匯 08:30–21:00", "週六 09:00–12:00"]},
-    {"name": "臺北大安郵局", "area": "臺北市大安區", "type": "郵局", "address": "臺北市大安區信義路三段 89 號", "hours": "平日郵務 08:30–17:30", "services": ["郵務", "儲匯"], "postal_phone": "(02)2704-4318", "remittance_phone": "(02)2705-3234", "map_url": "https://maps.app.goo.gl/vEJ7hvs8J3AM2Eur5", "official_url": "https://www.post.gov.tw/post/internet/I_location/index_post.jsp?prsb_no=000217-1", "business_hours": ["週一至五 郵務 08:30–17:30", "週一至五 儲匯 08:30–17:00", "週六 09:00–12:00"]},
+    {"name": "臺北北門郵局", "area": "臺北市中正區", "type": "郵局", "address": "臺北市中正區忠孝西路一段 120 號 1 樓", "location": (25.0473, 121.5115), "hours": "平日 08:30–21:00", "services": ["郵務", "儲匯"], "postal_phone": "(02)2361-5752", "remittance_phone": "(02)2381-3135", "map_url": "https://maps.app.goo.gl/mL9xUY4RvbTue1VA7", "official_url": "https://www.post.gov.tw/post/internet/I_location/index_post.jsp?prsb_no=000100-6", "business_hours": ["週一至五 郵務、儲匯 08:30–21:00", "週六 09:00–12:00"]},
+    {"name": "臺北大安郵局", "area": "臺北市大安區", "type": "郵局", "address": "臺北市大安區信義路三段 89 號", "location": (25.0338, 121.5383), "hours": "平日郵務 08:30–17:30", "services": ["郵務", "儲匯"], "postal_phone": "(02)2704-4318", "remittance_phone": "(02)2705-3234", "map_url": "https://maps.app.goo.gl/vEJ7hvs8J3AM2Eur5", "official_url": "https://www.post.gov.tw/post/internet/I_location/index_post.jsp?prsb_no=000217-1", "business_hours": ["週一至五 郵務 08:30–17:30", "週一至五 儲匯 08:30–17:00", "週六 09:00–12:00"]},
     {"name": "臺北車站 i 郵箱", "area": "臺北市中正區", "type": "i 郵箱", "address": "臺北車站大廳層東側", "hours": "24 小時", "services": ["i 郵箱", "24 小時"], "map_url": "https://www.google.com/maps/place/DHL+Express+Service+Point+Locker+(%E8%87%BA%E5%8C%97%E7%81%AB%E8%BB%8A%E7%AB%99(1)%EF%BD%89%E9%83%B5%E7%AE%B1)/@25.0474364,121.509417,16z/data=!4m10!1m2!2m1!1z6Ie65YyX54Gr6LuK56uZKDEpaemDteeusSDoh7rljJfluILkuK3mraPljYDljJflubPopb_ot68z6JmfMeaokw!3m6!1s0x3442a99bc37d8d45:0x73ace3a605c7d102!8m2!3d25.0473199!4d121.5160463!15sCkDoh7rljJfngavou4rnq5koMSlp6YO1566xIOiHuuWMl-W4guS4reato-WNgOWMl-W5s-ilv-i3rzPomZ8x5qiTkgEOcGFja2FnZV9sb2NrZXLgAQA!16s%2Fg%2F11ryr5j16m"},
-    {"name": "新北板橋郵局", "official_name": "板橋文化路郵局", "area": "新北市板橋區", "type": "郵局", "address": "新北市板橋區文化路一段 395 號", "hours": "平日郵務 08:30–19:30", "services": ["郵務", "儲匯"], "postal_phone": "(02)2259-8788", "remittance_phone": "(02)2259-8788", "map_url": "https://www.google.com/maps/place/%E6%9D%BF%E6%A9%8B%E6%96%87%E5%8C%96%E8%B7%AF%E9%83%B5%E5%B1%80/@25.0221159,121.4646557,17z/data=!3m1!4b1!4m6!3m5!1s0x3442a8160da2bae9:0x7097e93b6e60843c!8m2!3d25.0221159!4d121.4672253!16s%2Fg%2F11x9g9rbd", "official_url": "https://www.post.gov.tw/post/internet/I_location/post.jsp?ID=1302&prsb_no=031100-4", "business_hours": ["週一至五 郵務 08:30–19:30", "週一至五 儲匯 08:30–19:00", "週六 郵務、儲匯 09:00–12:00"]},
-    {"name": "臺中民權路郵局", "area": "臺中市中區", "type": "郵局", "address": "臺中市中區民權路 86 號", "hours": "平日郵務 08:30–21:00", "services": ["郵務", "儲匯"], "postal_phone": "(04)2221-5121-226", "remittance_phone": "(04)2221-5121-245", "map_url": "https://www.google.com/maps/place/%E4%B8%AD%E8%8F%AF%E9%83%B5%E6%94%BF+%E5%8F%B0%E4%B8%AD%E6%B0%91%E6%AC%8A%E8%B7%AF%E9%83%B5%E5%B1%80/@24.1390186,120.6763947,17z/data=!3m1!5s0x34693d125d694e99:0xf51218a42a94c6b0!4m6!3m5!1s0x34693d1267720a49:0xc86a3c2773c115b2!8m2!3d24.1389223!4d120.6790531!16s%2Fg%2F11xfpqmvb", "official_url": "https://www.post.gov.tw/post/internet/I_location/post.jsp?ID=1302&prsb_no=002100-9", "business_hours": ["週一至五 郵務 08:30–21:00", "週一至五 儲匯 08:30–17:30", "週六 郵務、儲匯 09:00–12:00"]},
+    {"name": "新北板橋郵局", "official_name": "板橋文化路郵局", "area": "新北市板橋區", "type": "郵局", "address": "新北市板橋區文化路一段 395 號", "location": (25.0221, 121.4672), "hours": "平日郵務 08:30–19:30", "services": ["郵務", "儲匯"], "postal_phone": "(02)2259-8788", "remittance_phone": "(02)2259-8788", "map_url": "https://www.google.com/maps/place/%E6%9D%BF%E6%A9%8B%E6%96%87%E5%8C%96%E8%B7%AF%E9%83%B5%E5%B1%80/@25.0221159,121.4646557,17z/data=!3m1!4b1!4m6!3m5!1s0x3442a8160da2bae9:0x7097e93b6e60843c!8m2!3d25.0221159!4d121.4672253!16s%2Fg%2F11x9g9rbd", "official_url": "https://www.post.gov.tw/post/internet/I_location/post.jsp?ID=1302&prsb_no=031100-4", "business_hours": ["週一至五 郵務 08:30–19:30", "週一至五 儲匯 08:30–19:00", "週六 郵務、儲匯 09:00–12:00"]},
+    {"name": "臺中民權路郵局", "area": "臺中市中區", "type": "郵局", "address": "臺中市中區民權路 86 號", "location": (24.1389, 120.6791), "hours": "平日郵務 08:30–21:00", "services": ["郵務", "儲匯"], "postal_phone": "(04)2221-5121-226", "remittance_phone": "(04)2221-5121-245", "map_url": "https://www.google.com/maps/place/%E4%B8%AD%E8%8F%AF%E9%83%B5%E6%94%BF+%E5%8F%B0%E4%B8%AD%E6%B0%91%E6%AC%8A%E8%B7%AF%E9%83%B5%E5%B1%80/@24.1390186,120.6763947,17z/data=!3m1!5s0x34693d125d694e99:0xf51218a42a94c6b0!4m6!3m5!1s0x34693d1267720a49:0xc86a3c2773c115b2!8m2!3d24.1389223!4d120.6790531!16s%2Fg%2F11xfpqmvb", "official_url": "https://www.post.gov.tw/post/internet/I_location/post.jsp?ID=1302&prsb_no=002100-9", "business_hours": ["週一至五 郵務 08:30–21:00", "週一至五 儲匯 08:30–17:30", "週六 郵務、儲匯 09:00–12:00"]},
 ]
 
 # 起重 0.5 公斤 + 每續重 0.5 公斤；資料依中華郵政國際航空包裹常用資費表。
@@ -250,8 +253,48 @@ class CompareView(TemplateView):
     template_name = "core/compare.html"
 
 
+def find_district(address):
+    """從地址開頭判斷鄉鎮市區，回傳（名稱, 座標）；無法唯一判斷時回傳 None。"""
+    address = re.sub(r"[\W_]", "", address).replace("台", "臺")
+    address = re.sub(r"^(?:\d+|臺灣省?)+", "", address)
+    same_name = []
+    for city, districts in DISTRICTS.items():
+        for district, location in districts.items():
+            if address.startswith((city + district, city[:-1] + district)):
+                return city + district, location
+            if address.startswith(district):
+                same_name.append((city + district, location))
+    return same_name[0] if len(same_name) == 1 else None
+
+
+def distance_km(start, end):
+    """兩組（緯度, 經度）之間的直線距離。"""
+    lat1, lon1, lat2, lon2 = map(radians, (*start, *end))
+    half = sin((lat2 - lat1) / 2) ** 2 + cos(lat1) * cos(lat2) * sin((lon2 - lon1) / 2) ** 2
+    return 6371 * 2 * asin(sqrt(half))
+
+
 class LocationsView(TemplateView):
     template_name = "core/locations.html"
+
+    # 地址屬於個人資料，用 POST 傳送以免留在網址與伺服器紀錄。
+    def post(self, request):
+        address = request.POST.get("address", "").strip()
+        found = find_district(address)
+        offices = []
+        if found:
+            offices = sorted(
+                (dict(place, place_id=index, distance=distance_km(found[1], place["location"]))
+                 for index, place in enumerate(PLACES) if place["type"] == "郵局"),
+                key=lambda place: place["distance"],
+            )[:2]
+        request.user_operation_succeeded = True
+        return self.render_to_response(self.get_context_data(
+            address=address, address_searched=True,
+            address_district=found[0] if found else "", nearest_offices=offices,
+            # 行政區中心與實際地址有落差，差距不到 1 公里時無法確定哪間較近。
+            offices_are_close=bool(offices) and offices[1]["distance"] - offices[0]["distance"] < 1,
+        ))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

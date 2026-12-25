@@ -57,6 +57,43 @@ class QueueTests(TestCase):
         self.assertEqual(self.queue.waiting_people, 3)
 
 
+class NearestOfficeTests(SimpleTestCase):
+    def nearest(self, address):
+        return self.client.post(reverse("core:locations"), {"address": address})
+
+    def test_recommends_nearest_post_office(self):
+        for address, office in (
+            ("臺北市大安區和平東路二段 1 號", "臺北大安郵局"),
+            ("106 台北市大安區和平東路二段 1 號", "臺北大安郵局"),
+            ("台北萬華區西園路一段", "臺北北門郵局"),
+            ("新北市板橋區府中路 30 號", "新北板橋郵局"),
+            ("臺中市大安區中山南路", "臺中民權路郵局"),
+            ("板橋區府中路 30 號", "新北板橋郵局"),
+            ("106-01臺北市大安區和平東路", "臺北大安郵局"),
+            ("(106) 臺北市大安區和平東路", "臺北大安郵局"),
+            ("台灣臺北市大安區信義路", "臺北大安郵局"),
+            ("臺灣省臺中市西屯區臺灣大道", "臺中民權路郵局"),
+            ("臺北市，大安區", "臺北大安郵局"),
+        ):
+            with self.subTest(address=address):
+                response = self.nearest(address)
+                self.assertEqual(response.context["nearest_offices"][0]["name"], office)
+                self.assertTrue(all(p["type"] == "郵局" for p in response.context["nearest_offices"]))
+                self.assertContains(response, "推估最近")
+
+    def test_close_distances_suggest_both_offices(self):
+        hint = "兩間距離相近"
+        self.assertContains(self.nearest("臺北市中正區杭州南路二段"), hint)
+        self.assertNotContains(self.nearest("臺北市信義區市府路 45 號"), hint)
+
+    def test_address_without_unique_district_asks_for_more(self):
+        for address in ("", "臺北市", "中正區忠孝西路", "不存在的地方"):
+            with self.subTest(address=address):
+                response = self.nearest(address)
+                self.assertEqual(response.context["nearest_offices"], [])
+                self.assertContains(response, "請輸入包含縣市與行政區的地址")
+
+
 class ExperienceTests(TestCase):
     def setUp(self):
         self.member = User.objects.create_user("member", "", "Long-test-password", name="測試者", group_name="3")
@@ -103,6 +140,11 @@ class ExperienceTests(TestCase):
         self.assertEqual(len(response.context["received_parcels"]), 0)
         self.client.force_login(self.member)
         self.assertEqual(len(self.client.get(tracking_url, {"number": "PRIVATE-PARCEL"}).context["sent_parcels"]), 1)
+
+    def test_address_search_counts_as_location_operation(self):
+        self.client.force_login(self.member)
+        self.client.post(reverse("core:locations"), {"address": "臺北市大安區"})
+        self.assertEqual(UserOperationLog.objects.filter(user=self.member, operation="查詢郵局據點").count(), 1)
 
     def test_map_click_duration_and_dashboard_aggregation(self):
         self.client.force_login(self.member)
